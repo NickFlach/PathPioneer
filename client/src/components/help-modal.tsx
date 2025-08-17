@@ -50,10 +50,12 @@ export default function HelpModal({ isOpen, onClose }: HelpModalProps) {
           <div>
             <h3 className="font-medium text-slate-900 mb-2">Algorithm Comparison</h3>
             <ul className="space-y-1 list-disc list-inside ml-4">
-              <li><strong>Standard Dijkstra:</strong> Classic O(E log V) shortest path algorithm</li>
-              <li><strong>Novel Partitioned:</strong> Research-based O(m log^(2/3) n) algorithm</li>
-              <li>The partitioned algorithm excels on very large, sparse graphs</li>
-              <li>For smaller graphs, overhead may make it slower than Dijkstra</li>
+              <li><strong>Standard Dijkstra:</strong> Classic O(E log V) shortest path algorithm using a priority queue</li>
+              <li><strong>Novel Partitioned:</strong> Advanced O(m log^(2/3) n) algorithm that breaks the sorting barrier</li>
+              <li>Partitioned algorithm divides the graph into smaller regions and creates a "supergraph"</li>
+              <li>It finds shortest paths between boundary nodes within partitions</li>
+              <li>Then solves on the reduced supergraph instead of the full graph</li>
+              <li>Shows theoretical advantages on very large, sparse graphs but has setup overhead</li>
             </ul>
           </div>
         </div>

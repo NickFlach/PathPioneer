@@ -114,24 +114,34 @@ export function createSparsePreset(): Graph {
   }
   
   const edges: Edge[] = [];
-  // Create sparse connections
+  // Create consistent sparse connections
+  const edgeWeights = [4, 7, 2, 9, 5, 3, 8, 6, 1, 12, 15, 8];
+  let weightIndex = 0;
+  
   for (let i = 0; i < nodes.length; i++) {
     // Connect to right neighbor (not last column)
     if ((i + 1) % cols !== 0 && i + 1 < nodes.length) {
-      edges.push({ from: nodes[i], to: nodes[i + 1], weight: Math.floor(Math.random() * 10) + 1 });
+      edges.push({ from: nodes[i], to: nodes[i + 1], weight: edgeWeights[weightIndex++ % edgeWeights.length] });
     }
     // Connect to bottom neighbor (not last row)
     if (i + cols < nodes.length) {
-      edges.push({ from: nodes[i], to: nodes[i + cols], weight: Math.floor(Math.random() * 10) + 1 });
-    }
-    // Add some random long-distance connections
-    if (Math.random() < 0.3) {
-      const randomTarget = Math.floor(Math.random() * nodes.length);
-      if (randomTarget !== i) {
-        edges.push({ from: nodes[i], to: nodes[randomTarget], weight: Math.floor(Math.random() * 15) + 5 });
-      }
+      edges.push({ from: nodes[i], to: nodes[i + cols], weight: edgeWeights[weightIndex++ % edgeWeights.length] });
     }
   }
+  
+  // Add some specific long-distance connections for interesting paths
+  const longDistanceConnections = [
+    { from: 0, to: 11, weight: 10 }, // A to L
+    { from: 2, to: 9, weight: 6 },   // C to J
+    { from: 5, to: 8, weight: 3 },   // F to I
+    { from: 1, to: 10, weight: 13 }  // B to K
+  ];
+  
+  longDistanceConnections.forEach(conn => {
+    if (nodes[conn.from] && nodes[conn.to]) {
+      edges.push({ from: nodes[conn.from], to: nodes[conn.to], weight: conn.weight });
+    }
+  });
   
   return { nodes, edges };
 }

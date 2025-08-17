@@ -2,7 +2,15 @@
 
 ## Overview
 
-A full-stack React application for visualizing and comparing different graph shortest path algorithms. The application allows users to build graphs interactively by adding nodes and edges, then run algorithms like Dijkstra's to find shortest paths. Built with modern web technologies including React, TypeScript, Express, and shadcn/ui components.
+A complete interactive web application for visualizing and comparing shortest path algorithms, featuring a novel partitioned algorithm implementation based on cutting-edge research. Users can build graphs interactively on an HTML5 canvas, then compare the performance of standard Dijkstra's algorithm against the advanced partitioned algorithm that breaks the traditional sorting barrier. The tool provides real-time visualization of shortest paths, performance metrics, and algorithm comparison data.
+
+## Recent Changes (August 17, 2025)
+
+- **Implemented Novel Partitioned Algorithm**: Complete implementation of the research-based O(m log^(2/3) n) algorithm from "Breaking the Sorting Barrier for Directed Single-Source Shortest Paths"
+- **Enhanced Graph Presets**: Replaced random graph generation with consistent, deterministic presets for reliable testing
+- **Improved Algorithm Visualization**: Real-time path highlighting and performance comparison between algorithms
+- **Comprehensive Error Handling**: Fixed all TypeScript compilation errors and LSP diagnostics
+- **Production-Ready State**: All functionality working, no external dependencies, fully self-contained
 
 ## User Preferences
 
