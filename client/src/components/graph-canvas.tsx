@@ -56,14 +56,14 @@ export default function GraphCanvas({
     return () => window.removeEventListener('resize', resizeCanvas);
   }, [resizeCanvas]);
 
-  const drawNode = useCallback((ctx: CanvasRenderingContext2D, node: Node, color = '#2563eb', textColor = 'white') => {
+  const drawNode = useCallback((ctx: CanvasRenderingContext2D, node: Node, color = '#2563eb', textColor = 'white', strokeColor = '#1e40af', strokeWidth = 2) => {
     // Node circle
     ctx.beginPath();
     ctx.arc(node.x, node.y, nodeRadius, 0, 2 * Math.PI);
     ctx.fillStyle = color;
     ctx.fill();
-    ctx.strokeStyle = '#1e40af';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = strokeWidth;
     ctx.stroke();
     
     // Node label
@@ -171,9 +171,34 @@ export default function GraphCanvas({
       drawEdge(ctx, edge);
     });
     
-    // Draw nodes
+    // Draw nodes with special styling for algorithm visualization
     nodes.forEach(node => {
-      drawNode(ctx, node);
+      let nodeColor = '#2563eb'; // Default blue
+      let strokeColor = '#1e40af';
+      let strokeWidth = 2;
+      
+      // Check if this is the start node
+      if (node.id === startNode) {
+        nodeColor = '#dc2626'; // Red for start node
+        strokeColor = '#b91c1c';
+      }
+      
+      // Check if node has special roles in partitioned algorithm
+      const partitionedResult = results.partitioned;
+      if (partitionedResult) {
+        if (partitionedResult.frontierNodes?.includes(node.id)) {
+          nodeColor = '#f59e0b'; // Orange for frontier nodes
+          strokeColor = '#d97706';
+          strokeWidth = 3;
+        }
+        if (partitionedResult.pivotNodes?.includes(node.id)) {
+          nodeColor = '#7c3aed'; // Purple for pivot nodes
+          strokeColor = '#6d28d9';
+          strokeWidth = 4;
+        }
+      }
+      
+      drawNode(ctx, node, nodeColor, 'white', strokeColor, strokeWidth);
     });
     
     // Highlight selected node
@@ -281,6 +306,31 @@ export default function GraphCanvas({
       <div className="absolute top-4 left-4 bg-white/90 backdrop-blur-sm rounded-lg p-3 border border-slate-200 max-w-sm">
         <p className="text-sm text-slate-600">{getInstructions()}</p>
       </div>
+      
+      {/* Algorithm Legend */}
+      {results.partitioned && (
+        <div className="absolute top-4 right-4 bg-white/95 backdrop-blur-sm rounded-lg p-3 border border-slate-200">
+          <h4 className="text-sm font-semibold text-slate-900 mb-2">Node Types</h4>
+          <div className="space-y-2 text-xs">
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-red-600 border-2 border-red-800"></div>
+              <span className="text-slate-600">Start Node</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-amber-500 border-2 border-amber-600"></div>
+              <span className="text-slate-600">Frontier Nodes</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-violet-600 border-2 border-violet-700"></div>
+              <span className="text-slate-600">Pivot Nodes</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full bg-blue-600 border-2 border-blue-700"></div>
+              <span className="text-slate-600">Regular Nodes</span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -24,6 +24,17 @@ export interface AlgorithmResult {
   algorithm: string;
   partitions?: number;
   boundaryNodes?: number;
+  frontierNodes?: number[];
+  pivotNodes?: number[];
+  algorithmSteps?: AlgorithmStep[];
+}
+
+export interface AlgorithmStep {
+  level: number;
+  description: string;
+  frontierSize: number;
+  pivotCount: number;
+  nodesProcessed: number;
 }
 
 export type GraphMode = 'addNode' | 'addEdge';

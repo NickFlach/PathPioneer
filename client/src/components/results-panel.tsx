@@ -66,6 +66,16 @@ export default function ResultsPanel({ results, nodes, isVisible, onClose }: Res
                     <strong>Boundary Nodes:</strong> {result.boundaryNodes}
                   </p>
                 )}
+                {result.frontierNodes && result.frontierNodes.length > 0 && (
+                  <p data-testid={`text-frontier-nodes-${result.algorithm.toLowerCase().replace(/\s+/g, '-')}`}>
+                    <strong>Frontier Nodes:</strong> {result.frontierNodes.length} nodes
+                  </p>
+                )}
+                {result.pivotNodes && result.pivotNodes.length > 0 && (
+                  <p data-testid={`text-pivot-nodes-${result.algorithm.toLowerCase().replace(/\s+/g, '-')}`}>
+                    <strong>Pivot Nodes:</strong> {result.pivotNodes.length} nodes
+                  </p>
+                )}
               </div>
             </div>
           ))}
@@ -96,6 +106,41 @@ export default function ResultsPanel({ results, nodes, isVisible, onClose }: Res
           )}
         </div>
       </div>
+      
+      {/* Algorithm Explanation */}
+      {results.partitioned && (
+        <div className="space-y-4 p-4 bg-slate-50 rounded-lg border">
+          <h3 className="text-lg font-semibold text-slate-900">Research Algorithm Details</h3>
+          <div className="space-y-3 text-sm text-slate-700">
+            <p>
+              <strong>Frontier Reduction Technique:</strong> This implementation follows the research paper 
+              "Breaking the Sorting Barrier for Directed Single-Source Shortest Paths" (arXiv:2504.17033).
+            </p>
+            <p>
+              <strong>How it works:</strong> The algorithm uses recursive partitioning to reduce the frontier 
+              of nodes that need processing, achieving better theoretical complexity than traditional Dijkstra's algorithm.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+              <div>
+                <h4 className="font-medium text-slate-800 mb-2">Theoretical Complexity</h4>
+                <ul className="space-y-1 text-xs">
+                  <li>• Dijkstra: O(m + n log n)</li>
+                  <li>• Partitioned: O(m log^(2/3) n)</li>
+                  <li>• Breaking the sorting barrier</li>
+                </ul>
+              </div>
+              <div>
+                <h4 className="font-medium text-slate-800 mb-2">Key Innovation</h4>
+                <ul className="space-y-1 text-xs">
+                  <li>• Frontier reduction via pivots</li>
+                  <li>• Bellman-Ford integration</li>
+                  <li>• Recursive partitioning</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

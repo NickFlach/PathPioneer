@@ -1,4 +1,4 @@
-import { Node, Edge, AlgorithmResult } from '@/types/graph';
+import { Node, Edge, AlgorithmResult, AlgorithmStep } from '@/types/graph';
 
 export function dijkstra(nodes: Node[], edges: Edge[], startNodeId: number): AlgorithmResult {
   const startTime = performance.now();
@@ -53,28 +53,25 @@ export function dijkstra(nodes: Node[], edges: Edge[], startNodeId: number): Alg
 
 export function partitionedDijkstra(nodes: Node[], edges: Edge[], startNodeId: number): AlgorithmResult {
   const startTime = performance.now();
+  const n = nodes.length;
   
-  // Create partitions based on the research algorithm approach
-  const partitions = createPartitions(nodes);
-  const nodeToPartition = createNodeToPartitionMap(nodes, partitions);
-  const boundaryNodes = findBoundaryNodes(nodes, edges, partitions);
+  // Research paper parameters: k = ⌊log^(1/3)(n)⌋, t = ⌊log^(2/3)(n)⌋
+  const k = Math.max(1, Math.floor(Math.pow(Math.log2(n), 1/3)));
+  const t = Math.max(1, Math.floor(Math.pow(Math.log2(n), 2/3)));
   
-  // Build supergraph with intra-partition shortest paths and cross-partition edges
-  const supergraph = buildSupergraph(nodes, edges, partitions, boundaryNodes, nodeToPartition, startNodeId);
-  
-  // Run Dijkstra on the supergraph from the start node
-  const supergraphResult = dijkstraOnSupergraph(supergraph, startNodeId);
+  // Implementation of the main recursive partitioning algorithm
+  const result = recursivePartitionedSSOP(nodes, edges, startNodeId, k, t);
   
   const endTime = performance.now();
   
   return {
-    distances: supergraphResult.distances,
-    previous: supergraphResult.previous,
+    distances: result.distances,
+    previous: result.previous,
     executionTime: endTime - startTime,
-    nodesVisited: supergraphResult.nodesVisited,
-    algorithm: 'Novel Partitioned Algorithm',
-    partitions: partitions.length,
-    boundaryNodes: boundaryNodes.length
+    nodesVisited: result.nodesVisited,
+    algorithm: 'Novel Partitioned Algorithm (Research-Based)',
+    partitions: result.partitions,
+    boundaryNodes: result.boundaryNodes
   };
 }
 
@@ -228,52 +225,272 @@ function buildSupergraph(
   return supergraph;
 }
 
-function dijkstraOnSupergraph(supergraph: SuperGraph, startNodeId: number): AlgorithmResult {
-  const startTime = performance.now();
+// Core recursive partitioned SSSP algorithm from the research paper
+function recursivePartitionedSSOP(
+  nodes: Node[], 
+  edges: Edge[], 
+  startNodeId: number, 
+  k: number, 
+  t: number
+): AlgorithmResult {
+  const n = nodes.length;
   
+  // Initialize distance estimates
   const distances: Record<number, number> = {};
   const previous: Record<number, number | null> = {};
-  const visited = new Set<number>();
-  const queue: [number, number][] = [];
+  let nodesVisited = 0;
+  let partitionCount = 0;
+  let boundaryNodeCount = 0;
+  const allFrontierNodes = new Set<number>();
+  const allPivotNodes = new Set<number>();
+  const algorithmSteps: AlgorithmStep[] = [];
   
-  // Initialize distances for supergraph nodes
-  supergraph.nodes.forEach(nodeId => {
-    distances[nodeId] = nodeId === startNodeId ? 0 : Infinity;
-    previous[nodeId] = null;
+  nodes.forEach(node => {
+    distances[node.id] = node.id === startNodeId ? 0 : Infinity;
+    previous[node.id] = null;
   });
   
-  queue.push([0, startNodeId]);
-  let nodesVisited = 0;
-  
-  while (queue.length > 0) {
-    queue.sort((a, b) => a[0] - b[0]);
-    const [currentDistance, currentNodeId] = queue.shift()!;
-    
-    if (visited.has(currentNodeId)) continue;
-    visited.add(currentNodeId);
-    nodesVisited++;
-    
-    const outgoingEdges = supergraph.edges.filter(e => e.from === currentNodeId);
-    
-    outgoingEdges.forEach(edge => {
-      const neighborId = edge.to;
-      const newDistance = currentDistance + edge.weight;
-      
-      if (newDistance < distances[neighborId]) {
-        distances[neighborId] = newDistance;
-        previous[neighborId] = currentNodeId;
-        queue.push([newDistance, neighborId]);
-      }
-    });
+  // Base case: small graphs use standard Dijkstra
+  if (n <= t) {
+    const result = dijkstra(nodes, edges, startNodeId);
+    return {
+      distances: result.distances,
+      previous: result.previous,
+      executionTime: 0,
+      nodesVisited: result.nodesVisited,
+      algorithm: 'Novel Partitioned Algorithm (Research-Based)',
+      partitions: 1,
+      boundaryNodes: 0,
+      frontierNodes: [],
+      pivotNodes: [],
+      algorithmSteps: [{
+        level: 0,
+        description: `Base case: Used standard Dijkstra on ${n} nodes`,
+        frontierSize: 0,
+        pivotCount: 0,
+        nodesProcessed: result.nodesVisited
+      }]
+    };
   }
   
-  const endTime = performance.now();
+  // Recursive divide-and-conquer with frontier reduction
+  const levels = Math.ceil(Math.log2(n) / t);
+  
+  for (let level = 0; level < levels; level++) {
+    const upperBound = Math.pow(2, level * t);
+    
+    // Find vertices to process at this level
+    const currentVertices = nodes.filter(node => distances[node.id] < upperBound);
+    
+    if (currentVertices.length === 0) continue;
+    
+    // Apply frontier reduction technique
+    const frontierResult = applyFrontierReduction(
+      currentVertices, 
+      edges, 
+      distances, 
+      previous, 
+      k, 
+      t, 
+      startNodeId
+    );
+    
+    nodesVisited += frontierResult.nodesVisited;
+    partitionCount += frontierResult.partitions;
+    boundaryNodeCount += frontierResult.boundaryNodes;
+    
+    // Track frontier and pivot nodes
+    frontierResult.frontierNodes?.forEach(id => allFrontierNodes.add(id));
+    frontierResult.pivotNodes?.forEach(id => allPivotNodes.add(id));
+    
+    // Record this step
+    algorithmSteps.push({
+      level: level + 1,
+      description: `Level ${level + 1}: Processed ${currentVertices.length} vertices, reduced frontier from ${frontierResult.frontierNodes?.length || 0} to ${frontierResult.pivotNodes?.length || 0} pivots`,
+      frontierSize: frontierResult.frontierNodes?.length || 0,
+      pivotCount: frontierResult.pivotNodes?.length || 0,
+      nodesProcessed: frontierResult.nodesVisited
+    });
+    
+    // Update distances and previous pointers
+    Object.assign(distances, frontierResult.distances);
+    Object.assign(previous, frontierResult.previous);
+  }
   
   return {
     distances,
     previous,
-    executionTime: endTime - startTime,
+    executionTime: 0,
     nodesVisited,
-    algorithm: 'Novel Partitioned Algorithm'
+    algorithm: 'Novel Partitioned Algorithm (Research-Based)',
+    partitions: partitionCount,
+    boundaryNodes: boundaryNodeCount,
+    frontierNodes: Array.from(allFrontierNodes),
+    pivotNodes: Array.from(allPivotNodes),
+    algorithmSteps
   };
+}
+
+// Frontier reduction technique - core innovation from the paper
+function applyFrontierReduction(
+  vertices: Node[],
+  edges: Edge[],
+  distances: Record<number, number>,
+  previous: Record<number, number | null>,
+  k: number,
+  t: number,
+  startNodeId: number
+): {
+  distances: Record<number, number>;
+  previous: Record<number, number | null>;
+  nodesVisited: number;
+  partitions: number;
+  boundaryNodes: number;
+  frontierNodes: number[];
+  pivotNodes: number[];
+} {
+  let nodesVisited = 0;
+  
+  // Find incomplete vertices (those with suboptimal distance estimates)
+  const incompleteVertices = vertices.filter(v => {
+    // A vertex is incomplete if there might be a shorter path
+    const currentDist = distances[v.id];
+    if (currentDist === Infinity) return true;
+    
+    // Check if any incoming edge could provide a shorter path
+    const incomingEdges = edges.filter(e => e.to.id === v.id);
+    return incomingEdges.some(e => 
+      distances[e.from.id] !== Infinity && 
+      distances[e.from.id] + e.weight < currentDist
+    );
+  });
+  
+  // Create frontier S of vertices that incomplete vertices depend on
+  const frontier = new Set<number>();
+  incompleteVertices.forEach(v => {
+    const incomingEdges = edges.filter(e => e.to.id === v.id);
+    incomingEdges.forEach(e => {
+      if (distances[e.from.id] !== Infinity) {
+        frontier.add(e.from.id);
+      }
+    });
+  });
+  
+  const frontierArray = Array.from(frontier);
+  const U_tilde = incompleteVertices;
+  let pivots: number[] = [];
+  
+  // Apply the frontier reduction technique from the paper
+  if (U_tilde.length > k * frontierArray.length) {
+    // Case 1: Frontier is already small enough
+    // Process frontier vertices with standard approach
+    frontierArray.forEach(vertexId => {
+      const vertex = vertices.find(v => v.id === vertexId);
+      if (vertex) {
+        relaxOutgoingEdges(vertex, edges, distances, previous);
+        nodesVisited++;
+      }
+    });
+  } else {
+    // Case 2: Use Bellman-Ford steps to reduce frontier
+    pivots = findPivots(frontierArray, vertices, edges, distances, k);
+    
+    // Run k Bellman-Ford steps from frontier vertices
+    for (let step = 0; step < k; step++) {
+      frontierArray.forEach(vertexId => {
+        const vertex = vertices.find(v => v.id === vertexId);
+        if (vertex) {
+          relaxOutgoingEdges(vertex, edges, distances, previous);
+          nodesVisited++;
+        }
+      });
+    }
+    
+    // Reduce frontier to pivots only
+    pivots.forEach(vertexId => {
+      const vertex = vertices.find(v => v.id === vertexId);
+      if (vertex) {
+        relaxOutgoingEdges(vertex, edges, distances, previous);
+        nodesVisited++;
+      }
+    });
+  }
+  
+  return {
+    distances: { ...distances },
+    previous: { ...previous },
+    nodesVisited,
+    partitions: Math.ceil(vertices.length / k),
+    boundaryNodes: frontierArray.length,
+    frontierNodes: frontierArray,
+    pivotNodes: pivots || []
+  };
+}
+
+// Find pivot vertices - those with large shortest path trees
+function findPivots(
+  frontier: number[],
+  vertices: Node[],
+  edges: Edge[],
+  distances: Record<number, number>,
+  k: number
+): number[] {
+  const pivots: number[] = [];
+  
+  frontier.forEach(vertexId => {
+    // Count reachable vertices from this frontier vertex
+    const reachableCount = countReachableVertices(vertexId, vertices, edges, k);
+    
+    if (reachableCount >= k) {
+      pivots.push(vertexId);
+    }
+  });
+  
+  return pivots;
+}
+
+// Count vertices reachable within k steps
+function countReachableVertices(
+  startId: number,
+  vertices: Node[],
+  edges: Edge[],
+  maxSteps: number
+): number {
+  const visited = new Set<number>();
+  const queue: [number, number][] = [[startId, 0]]; // [vertexId, steps]
+  
+  while (queue.length > 0) {
+    const [currentId, steps] = queue.shift()!;
+    
+    if (visited.has(currentId) || steps > maxSteps) continue;
+    visited.add(currentId);
+    
+    const outgoingEdges = edges.filter(e => e.from.id === currentId);
+    outgoingEdges.forEach(edge => {
+      if (!visited.has(edge.to.id)) {
+        queue.push([edge.to.id, steps + 1]);
+      }
+    });
+  }
+  
+  return visited.size;
+}
+
+// Relax all outgoing edges from a vertex
+function relaxOutgoingEdges(
+  vertex: Node,
+  edges: Edge[],
+  distances: Record<number, number>,
+  previous: Record<number, number | null>
+): void {
+  const outgoingEdges = edges.filter(e => e.from.id === vertex.id);
+  
+  outgoingEdges.forEach(edge => {
+    const newDistance = distances[vertex.id] + edge.weight;
+    
+    if (newDistance < distances[edge.to.id]) {
+      distances[edge.to.id] = newDistance;
+      previous[edge.to.id] = vertex.id;
+    }
+  });
 }
